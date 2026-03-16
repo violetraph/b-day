@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Birthday & Event Reminder</title>
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+
+<style>
+body{
+font-family:Arial;
+background:#eef2ff;
+margin:0
+}
+
+header{
+background:#4f46e5;
+color:white;
+text-align:center;
+padding:15px
+}
+
+.container{
+max-width:1000px;
+margin:auto;
+padding:20px
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:12px;
+margin-bottom:20px;
+box-shadow:0 5px 12px rgba(0,0,0,0.1)
+}
+
+input,button{
+padding:10px;
+margin:5px
+}
+
+button{
+background:#4f46e5;
+color:white;
+border:none;
+border-radius:6px;
+cursor:pointer
+}
+
+button.delete{
+background:#dc2626
+}
+
+.event{
+border-bottom:1px solid #ddd;
+padding:10px 0
+}
+
+.countdown{
+color:#e11d48;
+font-weight:bold
+}
+
+.dashboard{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+gap:15px
+}
+
+.stat{
+background:#f4f4ff;
+padding:15px;
+border-radius:10px;
+text-align:center
+}
+
+#calendar{
+max-width:100%;
+margin-top:20px
+}
+
+.popup{
+position:fixed;
+top:20px;
+right:20px;
+background:#111827;
+color:white;
+padding:15px;
+border-radius:10px;
+display:none
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🎂 Smart Birthday & Event Reminder</h1>
+</header>
+
+<div class="popup" id="popup"></div>
+
+<div class="container">
+
+<div class="card">
+<h2>Add Event</h2>
+<input id="name" placeholder="Person / Event Name">
+<input type="date" id="date">
+<button onclick="addEvent()">Add Event</button>
+</div>
+
+<div class="card">
+<h2>📊 Upcoming Events Dashboard</h2>
+
+<div class="dashboard">
+
+<div class="stat">
+<h3 id="totalEvents">0</h3>
+<p>Total Events</p>
+</div>
+
+<div class="stat">
+<h3 id="nextEvent">-</h3>
+<p>Next Event</p>
+</div>
+
+<div class="stat">
+<h3 id="daysNext">-</h3>
+<p>Days Remaining</p>
+</div>
+
+</div>
+</div>
+
+<div class="card">
+<h2>Upcoming Events</h2>
+<div id="eventList"></div>
+</div>
+
+<div class="card">
+<h2>📅 Calendar View</h2>
+<div id="calendar"></div>
+</div>
+
+</div>
+
+<script>
+
+let events = JSON.parse(localStorage.getItem("events")) || [];
+
+function addEvent(){
+
+let name = document.getElementById("name").value
+let date = document.getElementById("date").value
+
+if(!name || !date){
+alert("Please fill all fields")
+return
+}
+
+let event = {
+name:name,
+birthdate:date
+}
+
+events.push(event)
+
+localStorage.setItem("events",JSON.stringify(events))
+
+renderEvents()
+initCalendar()
+
+}
+
+function deleteEvent(index){
+
+events.splice(index,1)
+
+localStorage.setItem("events",JSON.stringify(events))
+
+renderEvents()
+initCalendar()
+
+}
+
+function nextBirthday(date){
+
+let today = new Date()
+let birth = new Date(date)
+
+let next = new Date(
+today.getFullYear(),
+birth.getMonth(),
+birth.getDate()
+)
+
+if(next < today){
+
+next.setFullYear(today.getFullYear()+1)
+
+}
+
+next.setHours(0,0,0,0)
+
+return next
+
+}
+
+function daysLeft(date){
+
+let today = new Date()
+
+today.setHours(0,0,0,0)
+
+let next = nextBirthday(date)
+
+let diff = next - today
+
+return Math.ceil(diff/(1000*60*60*24))
+
+}
+
+function calculateAge(date){
+
+let today = new Date()
+
+let birth = new Date(date)
+
+let age = today.getFullYear()-birth.getFullYear()
+
+let m = today.getMonth()-birth.getMonth()
+
+if(m<0 || (m===0 && today.getDate()<birth.getDate())){
+age--
+}
+
+return age
+
+}
+
+function popupReminder(name,days){
+
+let popup=document.getElementById("popup")
+
+popup.innerHTML="Upcoming: "+name+" in "+days+" days 🎉"
+
+popup.style.display="block"
+
+setTimeout(function(){
+
+popup.style.display="none"
+
+},5000)
+
+}
+
+function renderEvents(){
+
+let list=document.getElementById("eventList")
+
+list.innerHTML=""
+
+let sorted=[...events].sort(function(a,b){
+
+return daysLeft(a.birthdate)-daysLeft(b.birthdate)
+
+})
+
+let total=events.length
+
+document.getElementById("totalEvents").innerText=total
+
+if(total===0){
+
+document.getElementById("nextEvent").innerText="-"
+
+document.getElementById("daysNext").innerText="-"
+
+return
+
+}
+
+let next=sorted[0]
+
+let d=daysLeft(next.birthdate)
+
+document.getElementById("nextEvent").innerText=next.name
+
+document.getElementById("daysNext").innerText=d
+
+if(d<=7){
+
+popupReminder(next.name,d)
+
+}
+
+sorted.forEach(function(e,i){
+
+let d=daysLeft(e.birthdate)
+
+let age=calculateAge(e.birthdate)
+
+let el=document.createElement("div")
+
+el.className="event"
+
+el.innerHTML=
+
+"<strong>"+e.name+"</strong><br>"+
+"Birthdate: "+e.birthdate+"<br>"+
+"<span class='countdown'>"+d+" days remaining</span><br>"+
+"Turns Age: "+(age+1)+"<br>"+
+"<button class='delete' onclick='deleteEvent("+i+")'>Delete</button>"
+
+list.appendChild(el)
+
+})
+
+}
+
+let calendar
+
+function initCalendar(){
+
+let calendarEl=document.getElementById("calendar")
+
+if(calendar){
+
+calendar.destroy()
+
+calendar=null
+
+}
+
+calendar=new FullCalendar.Calendar(calendarEl,{
+
+initialView:"dayGridMonth",
+
+headerToolbar:{
+left:"prevYear,prev",
+center:"title",
+right:"next,nextYear"
+},
+
+buttonText:{
+prev:"▲",
+next:"▼",
+prevYear:"⏫",
+nextYear:"⏬"
+},
+
+events:events.map(function(e){
+
+return{
+title:e.name,
+date:nextBirthday(e.birthdate)
+}
+
+})
+
+})
+
+calendar.render()
+
+}
+
+renderEvents()
+
+initCalendar()
+
+</script>
+
+</body>
+</html>
